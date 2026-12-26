@@ -8,6 +8,8 @@ there is now an identity to attribute an action to.
 from __future__ import annotations
 
 import json
+import re
+from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -150,6 +152,57 @@ def audited(tmp_path, monkeypatch):
     return backend.audit_log, TestClient(app)
 
 
+def training_cohort(n: int = 80) -> list[dict]:
+    """Labelled patients for a throwaway model. Mortality follows the risk score."""
+    cohort = []
+    for i in range(n):
+        risk = round(((i * 37) % 100) / 100, 2)
+        cohort.append({
+            "patient_id": f"train_{i}",
+            "demographics": {"age": 30 + (i * 7) % 60, "sex": "male" if i % 2 else "female"},
+            "clinical_indicators": {"baseline_risk_score": risk, "comorbidity_count": i % 5},
+            "outcomes": {"mortality": float(((i * 53) % 100) / 100 < 0.08 + 0.84 * risk)},
+        })
+    return cohort
+
+
+@pytest.fixture
+def trained(audited, tmp_path, monkeypatch):
+    """A fitted risk model that belongs to one test.
+
+    The registry is process-global and saves to MEG_MODEL_STORE. A test that
+    scores a patient without this fixture gets a 503 and records nothing,
+    unless an earlier test file happens to have left a model behind.
+    """
+    registry = backend.risk_model_registry
+    monkeypatch.setattr(registry, "store", tmp_path / "models", raising=False)
+    monkeypatch.setattr(registry, "models", {})
+    monkeypatch.setattr(registry, "version", None)
+    monkeypatch.setattr(registry, "trained_at", None)
+
+    log, client = audited
+    response = client.post(
+        "/api/models/risk/train",
+        json={"training_data": training_cohort()},
+        headers={"X-API-Key": "caller-one"})
+    assert response.status_code == 200, response.text
+    return log, client
+
+
+def without_generated_fields(event: dict) -> dict:
+    """Drop the two fields the service generates by itself.
+
+    A clock reading and a random model version are made of digits, so they
+    match a patient value such as "71" about one run in ten. Each is checked
+    for its shape first, so neither can be used to carry patient content.
+    """
+    event = dict(event)
+    datetime.fromisoformat(event.pop("timestamp"))
+    version = event.pop("model_version", None)
+    assert version is None or re.fullmatch(r"[0-9a-f]{12}", version), version
+    return event
+
+
 def test_an_analysis_is_attributed_to_its_caller(audited):
     log, client = audited
     client.post(
@@ -193,17 +246,22 @@ def test_the_audit_endpoint_needs_a_key(audited):
     assert client.get("/api/audit").status_code == 401
 
 
-def test_no_patient_content_can_be_read_back_out(audited):
-    """Nothing is recorded, so nothing can be retrieved."""
-    log, client = audited
-    client.post(
+def test_no_patient_content_can_be_read_back_out(trained):
+    """A scored patient leaves metadata behind and nothing else."""
+    log, client = trained
+    response = client.post(
         "/api/patients/risk-assessment",
         json=[{"patient_id": "pt_0",
                "demographics": {"age": 71, "sex": "female", "race": "Asian"},
                "clinical_indicators": {"baseline_risk_score": 0.9, "comorbidity_count": 4}}],
         headers={"X-API-Key": "caller-one"})
+    assert response.status_code == 200, response.text
 
-    dumped = json.dumps(log.read())
+    events = log.read()
+    assert "risk.assess" in {event["action"] for event in events}, (
+        "the assessment was not recorded, so there is nothing to check")
+
+    dumped = json.dumps([without_generated_fields(event) for event in events])
     for value in ("pt_0", "Asian", "0.9", "71"):
         assert value not in dumped, f"{value!r} reached the audit log"
 
