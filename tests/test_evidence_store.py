@@ -24,7 +24,6 @@ from src.integration import (
     point_id_for,
 )
 
-
 ARTICLE = MedicalEvidence(
     id="pubmed_31234567",
     title="Dapagliflozin in Heart Failure",

@@ -18,13 +18,12 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
-from src.mesh import MeshClassifier
 from src.data_ingestion import (
     MedicalEvidence,
     extract_entities_from_text,
     ingest_medical_evidence,
 )
-
+from src.mesh import MeshClassifier
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

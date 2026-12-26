@@ -13,7 +13,6 @@ import pytest
 from src.data_ingestion import MedicalEvidence
 from src.evidence_ingestion_service.main import EvidenceIngestionService
 
-
 ARTICLE = MedicalEvidence(
     id="pubmed_31234567",
     title="Dapagliflozin in Patients with Heart Failure",

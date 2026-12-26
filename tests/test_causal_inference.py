@@ -8,7 +8,6 @@ and confounded assignment.
 from __future__ import annotations
 
 import numpy as np
-import pandas as pd
 import pytest
 
 from src.enhanced_ml_models import CausalInferenceModels

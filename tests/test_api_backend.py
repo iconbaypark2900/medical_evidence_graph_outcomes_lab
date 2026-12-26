@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+import src.api_backend as backend
 from src.api_backend import (
     EvidenceSearcher,
     EvidenceSearchResponse,
@@ -906,8 +907,6 @@ async def test_the_searcher_degrades_to_live_when_the_stack_is_down(monkeypatch)
 # lets any page on the internet make authenticated requests on a viewer's
 # behalf against a patient-analysis API.
 # --------------------------------------------------------------------------
-
-import src.api_backend as backend
 
 
 @pytest.fixture

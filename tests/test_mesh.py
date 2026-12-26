@@ -18,7 +18,7 @@ import json
 
 import pytest
 
-from src.mesh import GRAPH_LABELS, TREE_AXES, MeshClassifier
+from src.mesh import GRAPH_LABELS, MeshClassifier
 
 # Real tree numbers, as returned by NCBI.
 SEED = {

@@ -22,7 +22,6 @@ from typing import Optional
 
 import requests
 
-
 LOOPBACK = "127.0.0.1"
 REQUIRED_FILES = ("src/api_backend.py", "src/frontend_interface.py")
 
@@ -66,7 +65,7 @@ def start_api_server(host: str, port: int, reload: bool) -> Optional[subprocess.
     # Output is inherited rather than piped. A piped stream nobody reads
     # fills its buffer and blocks the child, which for uvicorn under load
     # means the API stops serving with no indication why.
-    process = subprocess.Popen(command, cwd=os.getcwd())
+    process = subprocess.Popen(command, cwd=os.getcwd())  # noqa: S603 - fixed arguments, no shell
 
     if wait_until_healthy(f"http://{LOOPBACK}:{port}/api/health", process):
         print("API backend is up.")
@@ -79,7 +78,7 @@ def start_api_server(host: str, port: int, reload: bool) -> Optional[subprocess.
 
 def start_frontend(host: str, port: int, api_url: str) -> Optional[subprocess.Popen]:
     print(f"Starting frontend on {host}:{port} ...")
-    process = subprocess.Popen(
+    process = subprocess.Popen(  # noqa: S603 - fixed arguments, no shell
         [
             sys.executable, "-m", "streamlit", "run",
             # A file path. Streamlit rejects a module:attribute target

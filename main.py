@@ -5,10 +5,9 @@ Main entry point for the Medical Evidence Graph & Outcomes Insight Lab
 This script provides a unified interface to start and manage the various services.
 """
 
-import asyncio
 import argparse
+import asyncio
 import json
-import os
 from pathlib import Path
 
 
@@ -19,7 +18,7 @@ def load_config(config_path: str = "config/settings.json") -> dict:
     config_file = Path(config_path)
     if not config_file.exists():
         raise FileNotFoundError(f"Configuration file not found: {config_path}")
-    
+
     with open(config_file, 'r') as f:
         return json.load(f)
 
@@ -53,7 +52,7 @@ async def start_all_services():
     Start all enabled services based on configuration
     """
     config = load_config()
-    
+
     tasks = []
     for service_name, service_config in config.get("services", {}).items():
         if service_config.get("enabled", False):
@@ -61,7 +60,7 @@ async def start_all_services():
             main_func = start_service(service_name)
             task = asyncio.create_task(main_func())
             tasks.append(task)
-    
+
     # Wait for all services to complete
     if tasks:
         await asyncio.gather(*tasks)
@@ -69,19 +68,23 @@ async def start_all_services():
 
 def main():
     parser = argparse.ArgumentParser(description="Medical Evidence Graph & Outcomes Insight Lab")
-    parser.add_argument("service", nargs="?", help="Name of the service to start (or 'all' for all services)")
-    parser.add_argument("--config", default="config/settings.json", help="Path to configuration file")
-    
+    parser.add_argument(
+        "service", nargs="?",
+        help="Name of the service to start (or 'all' for all services)")
+    parser.add_argument(
+        "--config", default="config/settings.json", help="Path to configuration file")
+
     args = parser.parse_args()
-    
-    # Load configuration
+
+    # Load the configuration to fail early when the file is missing or does
+    # not parse. Nothing below uses the result.
     try:
-        config = load_config(args.config)
+        load_config(args.config)
         print(f"Loaded configuration from {args.config}")
     except FileNotFoundError as e:
         print(f"Error: {e}")
         return 1
-    
+
     if args.service == "all":
         print("Starting all enabled services...")
         asyncio.run(start_all_services())
@@ -92,7 +95,7 @@ def main():
     else:
         parser.print_help()
         return 1
-    
+
     return 0
 
 

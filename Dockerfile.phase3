@@ -1,5 +1,6 @@
-# Use an official Python runtime as a parent image
-FROM python:3.9-slim
+# The oldest Python the project supports and tests (pyproject.toml, CI).
+# Python 3.9, used here before, is past its end of life.
+FROM python:3.11-slim
 
 # Set environment variables
 ENV PYTHONDONTWRITEBYTECODE 1

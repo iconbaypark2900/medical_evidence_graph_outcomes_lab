@@ -11,6 +11,10 @@ from __future__ import annotations
 import os
 import tempfile
 
+import numpy as np
+import pandas as pd
+import pytest
+
 # Point persistent state at a throwaway directory before anything imports
 # src.api_backend, whose module constants read these at import time.
 #
@@ -22,10 +26,6 @@ import tempfile
 _TEST_STATE = tempfile.mkdtemp(prefix="meg-test-state-")
 os.environ.setdefault("MEG_MODEL_STORE", os.path.join(_TEST_STATE, "models"))
 os.environ.setdefault("MEG_AUDIT_LOG", os.path.join(_TEST_STATE, "audit.jsonl"))
-
-import numpy as np
-import pandas as pd
-import pytest
 
 SEED = 20260828
 
@@ -269,7 +269,8 @@ def _probe(url: str, timeout: float = 1.5) -> bool:
     import urllib.error
     import urllib.request
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:
+        # noqa below: every caller passes a fixed http://localhost address.
+        with urllib.request.urlopen(url, timeout=timeout) as response:  # noqa: S310
             return response.status == 200
     except (urllib.error.URLError, OSError, ValueError):
         return False

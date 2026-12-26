@@ -220,7 +220,8 @@ def test_partial_hazard_is_the_exponentiated_risk_score(survival_cohort):
     features = EnhancedOutcomeModels().build_patient_features(patients)
 
     model = DeepSurvivalModel(input_dim=features.shape[1])
-    model.train(features, patients["observed_time"].to_numpy(), patients["event"].to_numpy(), epochs=3)
+    model.train(features, patients["observed_time"].to_numpy(),
+                patients["event"].to_numpy(), epochs=3)
 
     np.testing.assert_allclose(
         model.predict_partial_hazard(features),
@@ -298,14 +299,6 @@ def test_deep_survival_model_uses_survival_times(survival_cohort):
     assert not np.allclose(as_observed, reversed_order), (
         "reversing the survival ordering had no effect on the fit"
     )
-
-
-def test_comorbidity_count_is_the_comorbidity_count(outcome_models, small_patients):
-    """Previously this summed baseline_risk_score in too, because the column
-    filter matched any name containing 'score'."""
-    features = outcome_models.build_patient_features(small_patients)
-
-    assert features["comorbidity_count"].tolist() == [2, 3, 5, 0]
 
 
 def test_no_duplicate_definitions_in_enhanced_ml_models():

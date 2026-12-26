@@ -8,13 +8,11 @@ layer the gap sits.
 """
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
 
 from src.api_backend import app
-
 
 FRONTEND = Path("src/frontend_interface.py").read_text()
 

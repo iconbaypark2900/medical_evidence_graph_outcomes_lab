@@ -14,18 +14,17 @@ from below the significance threshold, so every comparative-effectiveness
 run reported a significant result, whatever the data said.
 """
 import asyncio
+from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
-from dataclasses import dataclass, field
-from datetime import datetime
 
 from src.enhanced_ml_models import (
     SurvivalAnalysisModels,
     SurvivalComparison,
 )
-
 
 REQUIRED_COLUMNS = ("patient_id", "survival_time", "event_status")
 
@@ -216,7 +215,8 @@ class OutcomesAnalyticsService:
         # (5/6)(4/5)(3/4) evaluates to the former -- and a bare comparison
         # then reports the next event time as the median.
         median = next(
-            (float(t) for t, s in zip(times, survival) if s <= 0.5 + 1e-9), None)
+            (float(t) for t, s in zip(times, survival, strict=True) if s <= 0.5 + 1e-9),
+            None)
 
         print(f"Survival analysis: {len(times)} time points, "
               f"median survival "
@@ -225,7 +225,7 @@ class OutcomesAnalyticsService:
         return SurvivalResult(
             time_points=times,
             survival_probabilities=survival,
-            confidence_intervals=list(zip(lower, upper)),
+            confidence_intervals=list(zip(lower, upper, strict=True)),
             n_patients=len(duration),
             n_events=int(event.sum()),
             n_censored=int(len(event) - event.sum()),
@@ -457,13 +457,13 @@ async def main():
         print(f"  number needed to treat: "
               f"{comparative['number_needed_to_treat']:.1f}")
 
-    print(f"\nGroup outcomes:")
+    print("\nGroup outcomes:")
     for group, outcome in comparative['group_outcomes'].items():
         print(f"  {group}: event rate {outcome['event_rate']:.3f} "
               f"({outcome['n_events']}/{outcome['n_patients']}), "
               f"median follow-up {outcome['median_survival']:.0f} days")
 
-    print(f"\nSubgroup analysis (descriptive only):")
+    print("\nSubgroup analysis (descriptive only):")
     for sub, result in subgroup_result.items():
         print(f"  {sub}: event rate {result['event_rate']:.3f} "
               f"({result['n_events']}/{result['n_patients']})")

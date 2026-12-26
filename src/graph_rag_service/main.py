@@ -40,7 +40,6 @@ from src.integration import (
     load_database_config,
 )
 
-
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 

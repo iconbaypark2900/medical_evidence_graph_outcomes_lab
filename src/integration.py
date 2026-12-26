@@ -24,7 +24,6 @@ import asyncio
 import json
 import logging
 import uuid
-from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -439,7 +438,7 @@ class EvidenceStore:
                     "nct_id": item.nct_id,
                 },
             )
-            for item, vector in zip(evidence, vectors)
+            for item, vector in zip(evidence, vectors, strict=True)
         ]
 
         try:

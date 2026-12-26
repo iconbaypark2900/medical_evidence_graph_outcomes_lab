@@ -156,7 +156,8 @@ def test_survival_analysis_reports_counts_and_intervals(service, definition, pat
     assert result.n_events + result.n_censored == 20
     assert len(result.confidence_intervals) == len(result.survival_probabilities)
     for survival, (lower, upper) in zip(
-            result.survival_probabilities[1:], result.confidence_intervals[1:]):
+            result.survival_probabilities[1:], result.confidence_intervals[1:],
+            strict=True):
         assert lower <= survival <= upper
 
 

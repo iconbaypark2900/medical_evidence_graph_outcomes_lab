@@ -7,8 +7,6 @@ they had ever existed.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import pytest
 from sklearn.ensemble import RandomForestClassifier

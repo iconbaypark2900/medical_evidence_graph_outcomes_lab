@@ -5,11 +5,9 @@ import asyncio
 import hashlib
 import logging
 import math
-from typing import Any, Dict, List, Set
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime
-
+from typing import Any, Dict, List, Set
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +32,10 @@ def entity_id(label: str, name: str) -> str:
     into the existing one, and the graph accumulated a fresh disconnected
     copy of every entity each time the service started.
     """
-    digest = hashlib.sha1(name.strip().lower().encode("utf-8")).hexdigest()
+    # A stable identifier, not a security control, and the digest must not
+    # change: existing graph nodes are keyed by it.
+    digest = hashlib.sha1(
+        name.strip().lower().encode("utf-8"), usedforsecurity=False).hexdigest()
     return f"{label}_{digest[:12]}"
 
 
@@ -175,28 +176,28 @@ class EvidenceGraphService:
             "edges": len(self.edges),
             "by_label": dict(sorted(by_label.items())),
         }
-    
+
     def add_node(self, node: GraphNode):
         """Add a node to the graph"""
         self.nodes[node.id] = node
         print(f"Added node: {node.id} ({node.label})")
-    
+
     def add_edge(self, edge: GraphEdge):
         """Add an edge to the graph"""
         self.edges[edge.id] = edge
         print(f"Added edge: {edge.id} ({edge.source} -> {edge.target}, {edge.relationship})")
-    
+
     def extract_entities_relations(self, evidence_data: List[Dict[str, Any]]) -> Dict[str, Any]:
         """
         Extract entities and relations from evidence data
         """
         nodes = []
         edges = []
-        
+
         for item in evidence_data:
             # Extract entities from the evidence item
             source_id = item["id"]
-            
+
             # Create a trial/study node
             study_node = GraphNode(
                 id=source_id,
@@ -208,7 +209,7 @@ class EvidenceGraphService:
                 }
             )
             nodes.append(study_node)
-            
+
             # Extract condition nodes
             for condition in item["entities"].get("conditions", []):
                 condition_id = entity_id("condition", condition)
@@ -218,7 +219,7 @@ class EvidenceGraphService:
                     properties={"name": condition}
                 )
                 nodes.append(condition_node)
-                
+
                 # Create edge from study to condition
                 edge = GraphEdge(
                     id=f"edge_{source_id}_{condition_id}",
@@ -228,17 +229,17 @@ class EvidenceGraphService:
                     properties={"evidence_level": "high"}
                 )
                 edges.append(edge)
-            
+
             # Extract intervention nodes
             for intervention in item["entities"].get("interventions", []):
                 intervention_id = entity_id("intervention", intervention)
                 intervention_node = GraphNode(
                     id=intervention_id,
-                    label="Intervention", 
+                    label="Intervention",
                     properties={"name": intervention}
                 )
                 nodes.append(intervention_node)
-                
+
                 # Create edge from study to intervention
                 edge = GraphEdge(
                     id=f"edge_{source_id}_{intervention_id}",
@@ -248,7 +249,7 @@ class EvidenceGraphService:
                     properties={"evidence_level": "high"}
                 )
                 edges.append(edge)
-            
+
             # Extract outcome nodes
             for outcome in item["entities"].get("outcomes", []):
                 outcome_id = entity_id("outcome", outcome)
@@ -258,7 +259,7 @@ class EvidenceGraphService:
                     properties={"name": outcome}
                 )
                 nodes.append(outcome_node)
-                
+
                 # Create edge from study to outcome
                 edge = GraphEdge(
                     id=f"edge_{source_id}_{outcome_id}",
@@ -268,26 +269,27 @@ class EvidenceGraphService:
                     properties={"evidence_level": "high"}
                 )
                 edges.append(edge)
-        
+
         return {"nodes": nodes, "edges": edges}
-    
+
     def upsert_graph_nodes_edges(self, graph_elements: Dict[str, Any]):
         """
         Upsert (update or insert) nodes and edges into the graph database
         """
-        print(f"Upserting {len(graph_elements['nodes'])} nodes and {len(graph_elements['edges'])} edges")
-        
+        print(f"Upserting {len(graph_elements['nodes'])} nodes "
+              f"and {len(graph_elements['edges'])} edges")
+
         # Add nodes
         for node in graph_elements["nodes"]:
             self.add_node(node)
-        
+
         # Add edges
         for edge in graph_elements["edges"]:
             self.add_edge(edge)
 
         if self.graph_source != "neo4j":
             self.graph_source = "memory"
-    
+
     def _adjacency(self) -> Dict[str, Set[str]]:
         """Undirected neighbour map built from the edges actually present."""
         adjacency: Dict[str, Set[str]] = defaultdict(set)
@@ -410,7 +412,8 @@ class EvidenceGraphService:
         # intervention, which is a category error rather than a near miss.
         expected_label = RELATION_TARGET_LABEL.get(relation)
 
-        ranked = sorted(zip(store.entities, scores), key=lambda pair: -pair[1])
+        ranked = sorted(
+            zip(store.entities, scores, strict=True), key=lambda pair: -pair[1])
         suggestions = []
         for entity, score in ranked:
             if entity == head or entity in known:
@@ -505,15 +508,15 @@ async def main():
     Main function to run the evidence graph service
     """
     print("Starting Evidence Graph Service...")
-    
+
     service = EvidenceGraphService()
-    
+
     # Simulate evidence data that would come from the ingestion service
     sample_evidence_data = [
         {
             "id": "evidence_1",
             "source": "PubMed",
-            "type": "publication", 
+            "type": "publication",
             "entities": {
                 "conditions": ["diabetes mellitus", "hypertension"],
                 "interventions": ["metformin", "ACE inhibitors"],
@@ -523,7 +526,7 @@ async def main():
             "timestamp": "2023-10-01T00:00:00Z"
         },
         {
-            "id": "evidence_2", 
+            "id": "evidence_2",
             "source": "ClinicalTrials.gov",
             "type": "clinical_trial",
             "entities": {
@@ -535,13 +538,13 @@ async def main():
             "timestamp": "2023-10-01T00:00:00Z"
         }
     ]
-    
+
     # Extract entities and relations
     graph_elements = service.extract_entities_relations(sample_evidence_data)
-    
+
     # Upsert nodes and edges
     service.upsert_graph_nodes_edges(graph_elements)
-    
+
     # Suggest links from the graph structure. KGE embeddings are not
     # available -- see recompute_kge_features for why that is now an error
     # rather than a list of random vectors.
@@ -553,7 +556,7 @@ async def main():
             print(f"  {suggestion['name']} "
                   f"(score {suggestion['score']:.3f}, "
                   f"via {len(suggestion['shared_neighbours'])} shared study/studies)")
-    
+
     print("Evidence Graph Service completed successfully")
 
 

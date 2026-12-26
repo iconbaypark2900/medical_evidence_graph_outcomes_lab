@@ -12,6 +12,8 @@ reachable only when there is genuinely nothing to adhere to.
 """
 from __future__ import annotations
 
+import base64
+
 import pytest
 
 from src.pathway_guideline_service.main import (
@@ -19,7 +21,6 @@ from src.pathway_guideline_service.main import (
     ObservedPathway,
     PathwayGuidelineService,
 )
-
 
 GUIDELINE = {
     "id": "dm2_2023",
@@ -292,3 +293,14 @@ def test_the_timing_opportunity_is_not_about_timing(service):
 
 def test_visualising_an_unknown_pathway_says_so(service):
     assert service.generate_pathway_visualization("nope") == "Pathway not found"
+
+
+def test_a_known_pathway_is_drawn_as_a_png(service, pathway):
+    """The picture comes back as base64 text that decodes to a PNG.
+
+    This raised NameError before: the function used `io` without importing
+    it, and wrote a PNG into a text buffer.
+    """
+    encoded = service.generate_pathway_visualization(pathway.id)
+
+    assert base64.b64decode(encoded).startswith(b"\x89PNG\r\n\x1a\n")

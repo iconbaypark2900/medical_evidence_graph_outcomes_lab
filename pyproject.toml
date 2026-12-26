@@ -23,6 +23,8 @@ dependencies = [
     "fastapi>=0.110",
     "pydantic>=2.0",
     "aiohttp>=3.9",
+    # PubMed replies are XML from the network; parse them with the hardened parser.
+    "defusedxml>=0.7",
     "requests>=2.31",
     "prometheus-client>=0.19",
 ]
@@ -33,6 +35,9 @@ dev = [
     "pytest-asyncio>=0.23",
     "pytest-cov>=4.1",
     "httpx>=0.27",
+    # A compatible-release pin (PEP 440): bug fixes arrive, but a new minor
+    # release, which may add or change rules, is taken on purpose.
+    "ruff~=0.17.8",
 ]
 # The Streamlit frontend. Separate from the core install because the API and
 # the analysis library are usable without it, and it is the heaviest piece.
@@ -93,3 +98,29 @@ filterwarnings = [
     "ignore::DeprecationWarning",
     "ignore::FutureWarning",
 ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# Each family enforces a written standard; docs/STANDARDS.md gives the sources.
+#   E, W   pycodestyle   PEP 8 layout
+#   F      pyflakes      undefined and unused names
+#   I      isort         PEP 8 import order
+#   B      bugbear       likely bugs
+#   S      bandit        security checks
+# Selected explicitly: the default rule set changes between ruff releases.
+select = ["E", "W", "F", "I", "B", "S"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's documented way to declare a dependency is a call in a default.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header", "fastapi.Body"]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest's own idiom is the bare assert. The tests start this project's own
+# interpreter and scripts with fixed arguments, which S603 cannot tell from
+# running untrusted input.
+"tests/**" = ["S101", "S603"]
+# Holds a PubMed XML sample; wrapping its lines would change the sample.
+"tests/conftest.py" = ["E501"]

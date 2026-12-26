@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 import src.api_backend as backend
 from src.api_backend import app
-from src.evidence_graph_service.main import GraphEdge, GraphNode, RELATION_TARGET_LABEL
+from src.evidence_graph_service.main import RELATION_TARGET_LABEL, GraphEdge, GraphNode
 
 
 @pytest.fixture(scope="module")
