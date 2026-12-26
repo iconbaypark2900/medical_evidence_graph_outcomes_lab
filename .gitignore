@@ -174,3 +174,6 @@ config/secrets.json
 .ingest_state.json
 .model_store/
 .audit/
+
+# Working notes of local agent tools
+.spark-flow/
