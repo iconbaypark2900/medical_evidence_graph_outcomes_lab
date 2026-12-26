@@ -20,6 +20,11 @@ dependencies = [
     "scikit-learn>=1.3",
     "lifelines>=0.27",
     "torch>=2.0",
+    # torch needs setuptools at run time. The PyTorch CPU index serves nothing
+    # newer than 78.1.0, which has known advisories (PYSEC-2025-49,
+    # PYSEC-2026-3447, GHSA-xmj3-9gf7-h52w). This floor makes pip fetch a fixed
+    # release from PyPI whichever index torch came from.
+    "setuptools>=84.1.0",
     "fastapi>=0.110",
     "pydantic>=2.0",
     "aiohttp>=3.9",
