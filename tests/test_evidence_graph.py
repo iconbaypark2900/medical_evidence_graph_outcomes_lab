@@ -202,14 +202,17 @@ def test_a_promiscuous_study_contributes_less_than_a_focused_one():
     service.add_node(GraphNode(id="cond", label="Condition", properties={"name": "c"}))
     service.add_node(GraphNode(id="focused", label="Trial", properties={}))
     service.add_node(GraphNode(id="broad", label="Publication", properties={}))
-    service.add_node(GraphNode(id="drug_focused", label="Intervention", properties={"name": "focused_drug"}))
-    service.add_node(GraphNode(id="drug_broad", label="Intervention", properties={"name": "broad_drug"}))
+    service.add_node(GraphNode(
+        id="drug_focused", label="Intervention", properties={"name": "focused_drug"}))
+    service.add_node(GraphNode(
+        id="drug_broad", label="Intervention", properties={"name": "broad_drug"}))
 
     edges = [("cond", "focused"), ("drug_focused", "focused"),
              ("cond", "broad"), ("drug_broad", "broad")]
     # Pad the broad study with many other interventions to raise its degree.
     for i in range(20):
-        service.add_node(GraphNode(id=f"other_{i}", label="Intervention", properties={"name": f"o{i}"}))
+        service.add_node(GraphNode(
+            id=f"other_{i}", label="Intervention", properties={"name": f"o{i}"}))
         edges.append((f"other_{i}", "broad"))
 
     for source, target in edges:

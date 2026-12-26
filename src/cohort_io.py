@@ -16,7 +16,6 @@ from typing import Any, Dict, Iterable, List, Optional
 import numpy as np
 import pandas as pd
 
-
 PATIENT_COLUMNS = ("age", "sex", "baseline_risk_score", "comorbidity_count")
 FOLLOW_UP_COLUMNS = ("observed_time_days", "event_observed")
 
@@ -120,7 +119,7 @@ def frame_to_patient_records(frame: pd.DataFrame) -> List[Dict[str, Any]]:
 
     records = frame_to_patients(frame)
     for position, (record, (_, row)) in enumerate(
-            zip(records, frame.iterrows()), start=1):
+            zip(records, frame.iterrows(), strict=True), start=1):
         days = _parse_number(row["observed_time_days"], "observed_time_days", position)
         if days <= 0:
             raise CohortValidationError(
@@ -144,7 +143,7 @@ def frame_to_treatment_records(
 
     records = frame_to_patients(frame)
     for position, (record, (_, row)) in enumerate(
-            zip(records, frame.iterrows()), start=1):
+            zip(records, frame.iterrows(), strict=True), start=1):
         record["treatment_assigned"] = _parse_bool(
             row[treatment_column], treatment_column, position)
         record["outcome_value"] = _parse_number(
@@ -164,7 +163,7 @@ def frame_to_cohort_members(
 
     records = frame_to_patients(frame)
     for position, (record, (_, row)) in enumerate(
-            zip(records, frame.iterrows()), start=1):
+            zip(records, frame.iterrows(), strict=True), start=1):
         record["outcomes"] = {
             column: _parse_number(row[column], column, position)
             for column in outcome_columns

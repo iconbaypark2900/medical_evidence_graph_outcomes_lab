@@ -61,7 +61,11 @@ def test_kaplan_meier_curve_is_monotone_and_bounded(models, survival_cohort):
     assert survival[0] == pytest.approx(1.0)
     assert times == sorted(times)
     assert all(0.0 <= s <= 1.0 for s in survival)
-    assert all(later <= earlier + 1e-12 for earlier, later in zip(survival, survival[1:]))
+    # strict=False: each value is paired with the next one, so the second
+    # list is one shorter on purpose.
+    assert all(
+        later <= earlier + 1e-12
+        for earlier, later in zip(survival, survival[1:], strict=False))
 
 
 def test_kaplan_meier_raises_rather_than_returning_an_empty_curve(models):
@@ -194,7 +198,9 @@ def test_cox_returns_a_baseline_survival_curve(models, survival_cohort):
     assert result.baseline_survival[0] == pytest.approx(1.0, abs=0.05)
     assert all(
         later <= earlier + 1e-9
-        for earlier, later in zip(result.baseline_survival, result.baseline_survival[1:])
+        # strict=False: each value is paired with the next one.
+        for earlier, later in zip(
+            result.baseline_survival, result.baseline_survival[1:], strict=False)
     )
 
 
@@ -209,7 +215,7 @@ def test_kaplan_meier_confidence_intervals_bracket_the_estimate(models, survival
     )
 
     assert len(times) == len(survival) == len(lower) == len(upper)
-    for s, lo, hi in zip(survival[1:], lower[1:], upper[1:]):
+    for s, lo, hi in zip(survival[1:], lower[1:], upper[1:], strict=True):
         assert lo <= s <= hi
         assert 0.0 <= lo and hi <= 1.0
 
@@ -222,7 +228,7 @@ def test_greenwood_intervals_widen_as_the_risk_set_shrinks(models, survival_coho
         survival_cohort["event"].to_numpy(),
     )
 
-    widths = [hi - lo for lo, hi in zip(lower, upper)]
+    widths = [hi - lo for lo, hi in zip(lower, upper, strict=True)]
     early = np.mean(widths[1:len(widths) // 4])
     late = np.mean(widths[-len(widths) // 4:])
     assert late > early

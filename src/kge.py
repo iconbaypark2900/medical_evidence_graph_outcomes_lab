@@ -29,7 +29,6 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-
 logger = logging.getLogger(__name__)
 
 Triple = Tuple[str, str, str]  # (head, relation, tail)
@@ -195,7 +194,7 @@ def evaluate_ranking(score_fn, store: TripleStore, test: Sequence[Triple],
 
         competitors = known[(head, relation)] - {tail}
         better = 0
-        for candidate, candidate_score in zip(store.entities, scores):
+        for candidate, candidate_score in zip(store.entities, scores, strict=True):
             if candidate == tail or candidate in competitors:
                 continue
             if candidate_score > target:

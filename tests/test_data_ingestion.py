@@ -12,7 +12,6 @@ import pytest
 from src.data_ingestion import ClinicalTrialsFetcher, MedicalEvidence, PubMedFetcher
 from tests.conftest import PUBMED_EFETCH_XML
 
-
 # --------------------------------------------------------------------------
 # URL construction
 # --------------------------------------------------------------------------
@@ -295,7 +294,8 @@ async def test_fetch_captures_the_whole_structured_abstract(parsed_article):
 async def test_fetch_reads_through_inline_markup(fake_session, fake_response):
     """Titles carry <i>/<sup>; reading .text alone truncates at the tag."""
     xml = PUBMED_EFETCH_XML.replace(
-        "<ArticleTitle>Dapagliflozin in Patients with Heart Failure and Reduced Ejection Fraction</ArticleTitle>",
+        "<ArticleTitle>Dapagliflozin in Patients with Heart Failure "
+        "and Reduced Ejection Fraction</ArticleTitle>",
         "<ArticleTitle>Dapagliflozin and <i>Na</i><sup>+</sup> Handling</ArticleTitle>",
     )
     fetcher = PubMedFetcher()

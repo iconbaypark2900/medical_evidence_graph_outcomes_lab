@@ -148,8 +148,9 @@ def test_the_metrics_endpoint_serves_prometheus_text():
 def test_the_metrics_endpoint_is_open_like_health():
     """A scraper cannot present an API key, and the series are counts and
     durations, never patient content."""
-    import src.api_backend as backend
     from fastapi.testclient import TestClient
+
+    import src.api_backend as backend
 
     original = backend.API_KEYS
     backend.API_KEYS = {"a-key"}

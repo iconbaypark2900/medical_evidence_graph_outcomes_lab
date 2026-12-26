@@ -2,16 +2,15 @@
 Data ingestion module to fetch real medical evidence from public APIs
 """
 import asyncio
-import aiohttp
+import logging
 import time
 import urllib.parse
-import xml.etree.ElementTree as ET
-from typing import Any, Dict, List, Optional
-import json
-import logging
-from datetime import date, datetime
 from dataclasses import dataclass
+from datetime import date
+from typing import Any, Dict, List, Optional
 
+import aiohttp
+from defusedxml import ElementTree as ET
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -84,7 +83,7 @@ class MedicalEvidence:
 
 class PubMedFetcher:
     """Fetches medical evidence from PubMed API"""
-    
+
     def __init__(self, max_retries: int = 3, retry_backoff: float = 0.5,
                  min_interval: float = PUBMED_MIN_INTERVAL):
         self.base_url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
@@ -116,15 +115,15 @@ class PubMedFetcher:
                     f"({attempt + 1}/{self.max_retries})")
                 await asyncio.sleep(delay)
         raise RetryableStatus(last_status)
-    
+
     async def __aenter__(self):
         self.session = aiohttp.ClientSession()
         return self
-    
+
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         if self.session:
             await self.session.close()
-    
+
     def _build_search_url(self, query: str, retmax: int = 10,
                           since: Optional[date] = None) -> str:
         """Build PubMed search URL.
@@ -154,7 +153,7 @@ class PubMedFetcher:
                 "maxdate": "3000/01/01",
             })
         return f"{self.base_url}esearch.fcgi?{urllib.parse.urlencode(params)}"
-    
+
     def _build_fetch_url(self, id_list: List[str]) -> str:
         """Build PubMed fetch URL"""
         params = urllib.parse.urlencode({
@@ -163,7 +162,7 @@ class PubMedFetcher:
             "retmode": "xml",
         })
         return f"{self.base_url}efetch.fcgi?{params}"
-    
+
     async def search_pubmed(self, query: str, max_results: int = 10,
                             since: Optional[date] = None) -> List[str]:
         """Search PubMed and return PMIDs.
@@ -307,7 +306,9 @@ class PubMedFetcher:
                 if text:
                     qualifiers.append(text)
 
-        dedupe = lambda values: list(dict.fromkeys(values))
+        def dedupe(values: List[str]) -> List[str]:
+            return list(dict.fromkeys(values))
+
         return {
             "descriptors": dedupe(descriptors),
             "populations": dedupe(populations),
@@ -385,20 +386,20 @@ class ClinicalTrialsFetcher(PubMedFetcher):
 
     Inherits the retry and pacing behaviour; only the endpoints differ.
     """
-    
+
     def __init__(self, max_retries: int = 3, retry_backoff: float = 0.5,
                  min_interval: float = 0.2):
         super().__init__(max_retries, retry_backoff, min_interval)
         self.base_url = "https://clinicaltrials.gov/api/"
-    
+
     async def __aenter__(self):
         self.session = aiohttp.ClientSession()
         return self
-    
+
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         if self.session:
             await self.session.close()
-    
+
     def _build_search_url(self, query: str, max_results: int = 10,
                           since: Optional[date] = None) -> str:
         """Build ClinicalTrials.gov v2 search URL.
@@ -421,7 +422,7 @@ class ClinicalTrialsFetcher(PubMedFetcher):
             params["filter.advanced"] = (
                 f"AREA[LastUpdatePostDate]RANGE[{since.isoformat()},MAX]")
         return f"{self.base_url}v2/studies?{urllib.parse.urlencode(params)}"
-    
+
     async def search_trials(self, query: str, max_results: int = 10,
                             since: Optional[date] = None) -> List[Dict[str, Any]]:
         """Search ClinicalTrials.gov and return study details.
@@ -460,9 +461,9 @@ async def ingest_medical_evidence(
     """
     window = f" since {since.isoformat()}" if since else ""
     logger.info(f"Starting ingestion for search terms: {search_terms}{window}")
-    
+
     all_evidence = []
-    
+
     # Fetch from PubMed
     async with PubMedFetcher() as pubmed_fetcher:
         for term in search_terms:
@@ -470,7 +471,7 @@ async def ingest_medical_evidence(
             pmids = await pubmed_fetcher.search_pubmed(term, max_per_source, since)
             if pmids:
                 articles = await pubmed_fetcher.fetch_pubmed_articles(pmids[:max_per_source])
-                
+
                 for article in articles:
                     evidence = MedicalEvidence(
                         id=f"pubmed_{article['pmid']}",
@@ -492,13 +493,13 @@ async def ingest_medical_evidence(
                         },
                     )
                     all_evidence.append(evidence)
-    
+
     # Fetch from ClinicalTrials.gov
     async with ClinicalTrialsFetcher() as trials_fetcher:
         for term in search_terms:
             logger.info(f"Searching ClinicalTrials.gov for: {term}")
             trials = await trials_fetcher.search_trials(term, max_per_source, since)
-            
+
             for trial in trials:
                 study = trial.get("protocolSection", {})
                 identification = study.get("identificationModule", {})
@@ -554,7 +555,7 @@ async def ingest_medical_evidence(
                     },
                 )
                 all_evidence.append(evidence)
-    
+
     logger.info(f"Ingested {len(all_evidence)} pieces of medical evidence")
     return all_evidence
 
@@ -567,46 +568,46 @@ def extract_entities_from_text(text: str) -> Dict[str, List[str]]:
     # This would be replaced with proper NLP/NER in a real implementation
     # For now, we'll just look for some common medical terms
     import re
-    
+
     # Common medical terms for demonstration purposes
     # In a real implementation, use BioBERT, Med7, or similar
     conditions = []
     interventions = []
     outcomes = []
-    
+
     text_lower = text.lower()
-    
+
     # Look for some common condition patterns
     condition_patterns = [
-        r'diabetes', r'cancer', r'heart', r'cardiac', r'asthma', 
+        r'diabetes', r'cancer', r'heart', r'cardiac', r'asthma',
         r'hypertension', r'depression', r'anxiety', r'arthritis'
     ]
-    
+
     intervention_patterns = [
-        r'metformin', r'insulin', r'aspirin', r'statin', r'therapy', 
+        r'metformin', r'insulin', r'aspirin', r'statin', r'therapy',
         r'treatment', r'drug', r'medication', r'surgery', r'procedure'
     ]
-    
+
     outcome_patterns = [
         r'mortality', r'survival', r'remission', r'response', r'improvement',
         r'complication', r'adverse', r'side effect', r'outcome'
     ]
-    
+
     for pattern in condition_patterns:
         matches = re.findall(pattern, text_lower)
         if matches:
             conditions.extend(list(set(matches)))
-    
+
     for pattern in intervention_patterns:
         matches = re.findall(pattern, text_lower)
         if matches:
             interventions.extend(list(set(matches)))
-    
+
     for pattern in outcome_patterns:
         matches = re.findall(pattern, text_lower)
         if matches:
             outcomes.extend(list(set(matches)))
-    
+
     return {
         "conditions": list(set(conditions)),
         "interventions": list(set(interventions)),
@@ -617,20 +618,20 @@ def extract_entities_from_text(text: str) -> Dict[str, List[str]]:
 async def main():
     """Main function to test evidence ingestion"""
     logger.info("Starting medical evidence ingestion...")
-    
+
     # Define search terms for testing
     search_terms = [
         "diabetes treatment",
-        "cancer therapy", 
+        "cancer therapy",
         "cardiovascular outcomes",
         "COVID-19 treatment"
     ]
-    
+
     # Ingest medical evidence
     evidence = await ingest_medical_evidence(search_terms, max_per_source=3)
-    
+
     logger.info(f"Successfully ingested {len(evidence)} pieces of evidence")
-    
+
     # Show first few results
     for i, ev in enumerate(evidence[:5]):
         print(f"\n{i+1}. {ev.title[:100]}...")
@@ -638,9 +639,9 @@ async def main():
         print(f"   ID: {ev.id}")
         print(f"   Date: {ev.pub_date}")
         print(f"   Abstract: {ev.abstract[:100]}...")
-    
+
     logger.info("Evidence ingestion completed successfully!")
-    
+
     return evidence
 
 

@@ -21,7 +21,6 @@ import pytest
 
 import start_system
 
-
 # --------------------------------------------------------------------------
 # Refusing an unsafe bind
 # --------------------------------------------------------------------------
@@ -29,7 +28,8 @@ import start_system
 def test_a_public_bind_without_keys_is_refused(monkeypatch, capsys):
     monkeypatch.setattr("src.api_backend.load_api_keys", lambda *a, **k: set())
 
-    assert start_system.main(["--host", "0.0.0.0"]) == 1
+    # noqa below: the test passes the public address to check that it is refused.
+    assert start_system.main(["--host", "0.0.0.0"]) == 1  # noqa: S104
     assert "Refusing to bind" in capsys.readouterr().out
 
 

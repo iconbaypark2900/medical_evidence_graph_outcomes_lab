@@ -16,10 +16,9 @@ the size of the difference and told the reader the result was
 "statistically significant". Where the data needed for an analysis is not
 available, this page now says so and asks for it.
 """
-import json
 import os
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -28,15 +27,12 @@ import streamlit as st
 
 from src.cohort_io import (
     CohortValidationError,
-    frame_to_patient_records,
-    frame_to_treatment_records,
     describe_api_error,
     frame_to_cohort_members,
     frame_to_patient_records,
-    frame_to_patients,
+    frame_to_treatment_records,
     outcome_candidate_columns,
 )
-
 
 st.set_page_config(
     page_title="Medical Evidence Graph & Outcomes Insight Lab",
@@ -453,7 +449,7 @@ def page_risk_assessment():
     )
 
     columns = st.columns(max(1, len(assessment["risks"])))
-    for column, (outcome, risk) in zip(columns, assessment["risks"].items()):
+    for column, (outcome, risk) in zip(columns, assessment["risks"].items(), strict=False):
         score = risk["score"]
         with column:
             st.metric(outcome.replace("_", " ").title(), f"{score:.3f}")
@@ -791,7 +787,7 @@ def page_causal_inference():
 
     estimates = result["ate_estimates"]
     columns = st.columns(len(estimates))
-    for column, (method, value) in zip(columns, estimates.items()):
+    for column, (method, value) in zip(columns, estimates.items(), strict=False):
         column.metric(method.replace("ate_", "").replace("_", " ").title(),
                       f"{value:.3f}")
 
@@ -836,7 +832,7 @@ def page_guidelines():
                 ]))
             if st.form_submit_button("Register"):
                 steps = []
-                for line in filter(None, (l.strip() for l in steps_text.splitlines())):
+                for line in filter(None, (raw.strip() for raw in steps_text.splitlines())):
                     optional = line.startswith("?")
                     steps.append({"name": line.lstrip("?").strip(),
                                   "recommended": not optional})
@@ -865,8 +861,8 @@ def page_guidelines():
             result = call_api("POST", "/api/pathways/adherence", json={
                 "guideline_id": chosen, "patient_id": patient_id,
                 "condition": next(g["condition"] for g in guidelines if g["id"] == chosen),
-                "steps": [{"name": l.strip()}
-                          for l in performed.splitlines() if l.strip()],
+                "steps": [{"name": raw.strip()}
+                          for raw in performed.splitlines() if raw.strip()],
             })
             if result is None:
                 return

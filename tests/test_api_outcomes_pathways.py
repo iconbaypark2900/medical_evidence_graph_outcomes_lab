@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import src.api_backend as backend
-from src.api_backend import EvidenceSearchResponse, EvidenceSearcher, app, get_evidence_searcher
+from src.api_backend import EvidenceSearcher, EvidenceSearchResponse, app, get_evidence_searcher
 
 
 @pytest.fixture(scope="module")
@@ -101,7 +101,8 @@ def test_survival_intervals_are_returned_with_the_curve(client):
     survival = body["survival"]
     assert len(survival["confidence_intervals"]) == len(survival["survival_probabilities"])
     for probability, (lower, upper) in zip(
-            survival["survival_probabilities"][1:], survival["confidence_intervals"][1:]):
+            survival["survival_probabilities"][1:], survival["confidence_intervals"][1:],
+            strict=True):
         assert lower <= probability <= upper
 
 

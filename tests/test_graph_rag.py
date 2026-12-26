@@ -24,7 +24,6 @@ from src.graph_rag_service.main import (
     BM25_MINIMUM_SHOULD_MATCH,
     MIN_VECTOR_SIMILARITY,
     RRF_K,
-    FusedResult,
     GraphRAGService,
     RetrievalError,
     SearchResult,
@@ -276,7 +275,8 @@ CORPUS = [
      "Dapagliflozin lowered the risk of worsening heart failure and cardiovascular death.",
      ["Heart Failure"], ["dapagliflozin"], ["mortality"]),
     ("t_hf_empa", "Empagliflozin outcome trial in chronic heart failure",
-     "Empagliflozin reduced hospitalisation for heart failure in patients with and without diabetes.",
+     "Empagliflozin reduced hospitalisation for heart failure "
+     "in patients with and without diabetes.",
      ["Heart Failure"], ["empagliflozin"], ["mortality"]),
     ("t_onc_tras", "Trastuzumab in HER2-positive early breast cancer",
      "Adjuvant trastuzumab improved disease-free survival in HER2-positive breast cancer.",
@@ -419,6 +419,7 @@ async def test_reindexing_the_same_document_updates_rather_than_duplicates(index
         collection_name="test_medical_evidence_embeddings").count
 
     from sentence_transformers import SentenceTransformer  # noqa: F401
+
     from src.data_ingestion import MedicalEvidence
     from src.integration import EvidenceStore
 

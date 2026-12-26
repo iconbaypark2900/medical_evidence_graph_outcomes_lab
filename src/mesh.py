@@ -30,7 +30,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional
 
-
 logger = logging.getLogger(__name__)
 
 DEFAULT_CACHE = Path("data/mesh_tree_cache.json")
@@ -123,7 +122,7 @@ class MeshClassifier:
 
         term = urllib.parse.quote(f"{descriptor}[MeSH Terms]")
         try:
-            with urllib.request.urlopen(
+            with urllib.request.urlopen(  # noqa: S310 - EUTILS is a fixed https address
                     f"{EUTILS}esearch.fcgi?db=mesh&term={term}&retmode=json",
                     timeout=20) as response:
                 uids = json.loads(response.read())["esearchresult"]["idlist"]
@@ -131,7 +130,7 @@ class MeshClassifier:
                 return []
 
             time.sleep(self.min_interval)
-            with urllib.request.urlopen(
+            with urllib.request.urlopen(  # noqa: S310 - EUTILS is a fixed https address
                     f"{EUTILS}efetch.fcgi?db=mesh&id={uids[0]}"
                     f"&rettype=full&retmode=text", timeout=20) as response:
                 text = response.read().decode("utf-8", "replace")

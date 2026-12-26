@@ -18,60 +18,56 @@ that input is absent the request is rejected (422) or the service
 reports that it is not ready (503).
 """
 import asyncio
-from dataclasses import dataclass, field
-
+import json
+import logging
 import os
 import secrets
 from contextlib import asynccontextmanager
-
-from fastapi import FastAPI, HTTPException, Depends, Query, Security
-from fastapi.security import APIKeyHeader
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
-from typing import Any, List, Dict, Optional
-import pandas as pd
-import numpy as np
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from uuid import uuid4
-import json
 from enum import Enum
 from pathlib import Path
-import logging
+from typing import Any, Dict, List, Optional
+from uuid import uuid4
 
+import numpy as np
+import pandas as pd
+from fastapi import Depends, FastAPI, HTTPException, Query, Security
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import APIKeyHeader
+from pydantic import BaseModel, Field
 from scipy import stats
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.metrics import r2_score, roc_auc_score
 from sklearn.model_selection import train_test_split
 
-from src.data_ingestion import ClinicalTrialsFetcher, PubMedFetcher
 from src.audit import AuditLog, actor_id
+from src.data_ingestion import ClinicalTrialsFetcher, PubMedFetcher
+from src.enhanced_ml_models import (
+    CausalInferenceModels,
+    EnhancedOutcomeModels,
+    SurvivalAnalysisModels,
+)
+from src.evidence_graph_service.main import (
+    RELATION_TARGET_LABEL,
+    EvidenceGraphService,
+)
 from src.observability import (
     ExperimentTracker,
     Metrics,
     RequestTimer,
     tracker_from_config,
 )
-from src.phi import PHIDetected, PHIScanner, scanner_from_config
 from src.outcomes_analytics_service.main import (
     CohortDefinition,
     CohortError,
     OutcomesAnalyticsService,
 )
-from src.evidence_graph_service.main import (
-    RELATION_TARGET_LABEL,
-    EvidenceGraphService,
-)
 from src.pathway_guideline_service.main import (
     ObservedPathway,
     PathwayGuidelineService,
 )
-from src.enhanced_ml_models import (
-    SurvivalAnalysisModels,
-    CausalInferenceModels,
-    EnhancedOutcomeModels,
-    DeepSurvivalModel
-)
-
+from src.phi import PHIDetected, PHIScanner, scanner_from_config
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -299,7 +295,8 @@ class TreatmentHistory(BaseModel):
     previous_treatments: List[str] = Field([], description="List of previous treatments")
     current_treatments: List[str] = Field([], description="Currently prescribed treatments")
     medication_list: List[str] = Field([], description="Current medication list")
-    treatment_response: Optional[Dict[str, float]] = Field(None, description="Prior treatment responses")
+    treatment_response: Optional[Dict[str, float]] = Field(
+        None, description="Prior treatment responses")
 
 
 class PatientInput(BaseModel):
@@ -517,7 +514,7 @@ def median_survival_time(time_points: List[float], survival_probs: List[float]) 
     returned `np.median(time_points)`, the midpoint of the time AXIS, which
     is unrelated to survival.
     """
-    for time_point, survival in zip(time_points, survival_probs):
+    for time_point, survival in zip(time_points, survival_probs, strict=True):
         # Tolerance: the product-limit estimate is a running product of
         # floats, so a curve that reaches exactly one half can land on
         # 0.5000000000000001 and a bare <= 0.5 then reports the next event
@@ -966,7 +963,8 @@ async def health_check():
 # ---------------------------------------------------------------------------
 
 @app.post("/api/models/risk/train")
-async def train_risk_models(request: TrainRiskModelRequest, _key: Optional[str] = Depends(require_api_key)):
+async def train_risk_models(request: TrainRiskModelRequest,
+                            _key: Optional[str] = Depends(require_api_key)):
     """Fit risk models on labelled patients and report held-out performance.
 
     Splitting matters here: a random forest scored on its own training rows
@@ -1069,7 +1067,8 @@ async def train_risk_models(request: TrainRiskModelRequest, _key: Optional[str] 
 
 
 @app.post("/api/patients/risk-assessment")
-async def assess_patient_risk(patients: List[PatientInput], _key: Optional[str] = Depends(require_api_key)):
+async def assess_patient_risk(patients: List[PatientInput],
+                              _key: Optional[str] = Depends(require_api_key)):
     """Score patients with the currently registered risk models."""
     if not patients:
         raise HTTPException(status_code=422, detail="No patients supplied")
@@ -1131,7 +1130,8 @@ async def assess_patient_risk(patients: List[PatientInput], _key: Optional[str] 
 # ---------------------------------------------------------------------------
 
 @app.post("/api/survival-analysis/kaplan-meier")
-async def kaplan_meier_analysis(request: SurvivalAnalysisRequest, _key: Optional[str] = Depends(require_api_key)):
+async def kaplan_meier_analysis(request: SurvivalAnalysisRequest,
+                                _key: Optional[str] = Depends(require_api_key)):
     """Kaplan-Meier estimate from the supplied follow-up.
 
     Both inputs come from `follow_up` on each patient. The endpoint
@@ -1162,7 +1162,7 @@ async def kaplan_meier_analysis(request: SurvivalAnalysisRequest, _key: Optional
         raise HTTPException(status_code=500, detail=str(e)) from e
 
     at_horizon = [
-        survival for time_point, survival in zip(time_points, survival_probs)
+        survival for time_point, survival in zip(time_points, survival_probs, strict=True)
         if time_point <= request.time_horizon_days
     ]
 
@@ -1185,7 +1185,8 @@ async def kaplan_meier_analysis(request: SurvivalAnalysisRequest, _key: Optional
 
 
 @app.post("/api/survival-analysis/cox-regression")
-async def cox_regression_analysis(request: SurvivalAnalysisRequest, _key: Optional[str] = Depends(require_api_key)):
+async def cox_regression_analysis(request: SurvivalAnalysisRequest,
+                                  _key: Optional[str] = Depends(require_api_key)):
     """Cox proportional hazards on the supplied covariates and follow-up.
 
     The covariates were always real; the outcome was not. `observed_time`
@@ -1245,7 +1246,8 @@ async def cox_regression_analysis(request: SurvivalAnalysisRequest, _key: Option
 # ---------------------------------------------------------------------------
 
 @app.post("/api/causal-inference/ate-estimation")
-async def estimate_ate(request: CausalAnalysisRequest, _key: Optional[str] = Depends(require_api_key)):
+async def estimate_ate(request: CausalAnalysisRequest,
+                       _key: Optional[str] = Depends(require_api_key)):
     """Average treatment effect from observed assignments and outcomes.
 
     Treatment and outcome now come from the request. They were previously
@@ -1390,7 +1392,8 @@ def summarise_cohort(members: List[CohortMember]) -> Dict[str, Any]:
 
 
 @app.post("/api/cohorts/compare")
-async def compare_cohorts(request: CohortAnalysisRequest, _key: Optional[str] = Depends(require_api_key)):
+async def compare_cohorts(request: CohortAnalysisRequest,
+                          _key: Optional[str] = Depends(require_api_key)):
     """Compare two cohorts on their observed outcomes, with real tests."""
     if not request.comparator_cohort:
         raise HTTPException(
@@ -1445,7 +1448,8 @@ async def compare_cohorts(request: CohortAnalysisRequest, _key: Optional[str] = 
                 "alpha": request.alpha,
                 "outcomes_tested": len(tested),
                 # Derived from the tests actually run, not asserted.
-                "cohorts_have_difference": any(c["significant"] for c in tested) if tested else None,
+                "cohorts_have_difference": (
+                    any(c["significant"] for c in tested) if tested else None),
                 "note": (
                     "Unadjusted comparisons. With several outcomes, consider "
                     "correcting for multiple comparisons before acting on any "
@@ -1931,8 +1935,9 @@ async def search_evidence(
     """
     try:
         parsed_filters = json.loads(filters)
-    except json.JSONDecodeError:
-        raise HTTPException(status_code=400, detail="Invalid JSON in filters parameter")
+    except json.JSONDecodeError as e:
+        raise HTTPException(
+            status_code=400, detail="Invalid JSON in filters parameter") from e
 
     try:
         response = await searcher.search(query, limit)
@@ -1960,4 +1965,6 @@ async def search_evidence(
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    # Loopback only. start_system.py is the way to serve other machines: it
+    # refuses a public bind when no API keys are configured.
+    uvicorn.run(app, host="127.0.0.1", port=8000)

@@ -19,14 +19,13 @@ from pathlib import Path
 
 import pytest
 
-
 CONFIG = json.loads(Path("config/settings.json").read_text())
 
 
 def source_mentions(term: str) -> bool:
     """Whether any module under src/ references a term, ignoring comments."""
     result = subprocess.run(
-        ["grep", "-rin", term, "--include=*.py", "src/"],
+        ["grep", "-rin", term, "--include=*.py", "src/"],  # noqa: S607 - grep from PATH in a test
         capture_output=True, text=True)
     for line in result.stdout.splitlines():
         code = line.split(":", 2)[-1].strip()
