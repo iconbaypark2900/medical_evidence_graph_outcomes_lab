@@ -195,8 +195,12 @@ class SurvivalAnalysisModels:
                 f"{required_cols}; {len(data)} rows were supplied")
 
         # Encode any non-numeric covariates; lifelines requires numeric input.
+        # Ask pandas whether the column is numeric rather than comparing the
+        # dtype with 'object': pandas 3 stores text as `str`, not `object`,
+        # so the old comparison skipped text columns and every row was then
+        # coerced to NaN and dropped.
         for col in covariate_cols:
-            if model_data[col].dtype == 'object':
+            if not pd.api.types.is_numeric_dtype(model_data[col]):
                 from sklearn.preprocessing import LabelEncoder
                 le = LabelEncoder()
                 model_data[col] = le.fit_transform(model_data[col].astype(str))
