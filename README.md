@@ -392,8 +392,10 @@ no Presidio code anywhere in the repository.
 
 ## Contributing
 
-See the project documentation for details on how to contribute to the Medical Evidence Graph & Outcomes Insight Lab.
+See [CONTRIBUTING.md](CONTRIBUTING.md). The standards the code is held to, and
+the checks that enforce them, are in [docs/STANDARDS.md](docs/STANDARDS.md).
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## License
 
-[To be determined]
+Apache-2.0. See [LICENSE](LICENSE).

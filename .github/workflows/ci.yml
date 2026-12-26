@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# The token every job gets can read the repository and nothing else.
+permissions:
+  contents: read
+
 jobs:
   # Fast feedback: everything that needs nothing but a virtualenv.
   test:
@@ -29,6 +33,10 @@ jobs:
           # several GB of download per job.
           pip install --index-url https://download.pytorch.org/whl/cpu torch
           pip install -e '.[dev]'
+
+      # The rule families and their sources are in docs/STANDARDS.md.
+      - name: Lint
+        run: ruff check .
 
       - name: Run tests
         # The `requires_stack` tests skip here by design -- this job has no

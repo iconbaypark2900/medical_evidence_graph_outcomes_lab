@@ -6,10 +6,9 @@ pytest>=7.0.0
 pytest-asyncio>=0.19.0
 pytest-cov>=3.0.0
 
-# Linting and formatting
-black>=22.0.0
-flake8>=4.0.0
-isort>=5.10.0
+# Linting. ruff applies the pycodestyle, pyflakes, isort, bugbear and bandit
+# rules selected in pyproject.toml, and is the check CI runs.
+ruff~=0.17.8
 
 # Development tools
 jupyter>=1.0.0
